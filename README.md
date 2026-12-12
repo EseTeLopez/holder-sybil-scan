@@ -12,7 +12,7 @@ Example from the first scan: in QLAUDIA, 622 wallets created on the same two day
 
 | Supply by funding source | Breakdown on hover | Wallet list |
 |---|---|---|
-| ![overview](docs/overview.png) | ![tooltip](docs/tooltip.png) | ![list](docs/list.png) |
+| ![overview](docs/overview.jpg) | ![tooltip](docs/tooltip.jpg) | ![list](docs/list.jpg) |
 
 ## What you can do on the page
 

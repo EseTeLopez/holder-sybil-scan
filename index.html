@@ -102,7 +102,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const short=a=>a?esc(a.slice(0,4)+'…'+a.slice(-4)):'';
 const pc=x=>x==null?'—':(x<0.1&&x>0?x.toFixed(2):x.toFixed(1))+'%';
-const usd=x=>x==null?'—':'$'+(Math.abs(x)>=1e6?(x/1e6).toFixed(2)+'M':Math.abs(x)>=1e3?(x/1e3).toFixed(1)+'k':Math.round(x));
+const usd=x=>{if(x==null)return '—';const a=Math.abs(x);return (x<0?'-':'')+'$'+(a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(1)+'k':Math.round(a))};
 const sol=a=>`<a href="https://solscan.io/account/${esc(a)}" target="_blank" rel="noopener">${short(a)}</a>`;
 let D,T,W={},cur,rows=[],shown=0;
 
