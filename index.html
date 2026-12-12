@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holder Sybil Scan</title>
+<meta name="claude:search" content="Holder Sybil Scan is a Solana token analytics page that shows how much of a token's supply sits in wallets funded by the same source. Pick a token to see a stacked bar of the supply by funding source (clusters, exchanges, bridges, old wallets), hover a share to see which entities make it up, and click to list every wallet with its holding and PnL. Datasheet look in cobalt, white and red.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mut:light-dark(#5a6275,#9aa3ba);--zone:light-dark(#eef2ff,#131a2e);--line:light-dark(#d9e0f5,#232c45);--co:#1240e0;--red:#e5322d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+a{color:inherit}.w{max-width:1240px;margin:0 auto;padding:0 20px}.scroll{overflow-x:auto}.mut{color:var(--mut)}
+button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--co);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--co);color:#fff}
+header .w{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:14px}
+header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 260px}
+#toks{display:flex;gap:8px;overflow-x:auto;padding:12px 20px;max-width:1240px;margin:0 auto}
+#toks button{flex:none;min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px;text-align:left;line-height:1.2}
+#toks button[aria-pressed=true]{background:var(--co);border-color:var(--co);color:#fff}
+#toks small{display:block;font-size:12px;opacity:.8}
+</style>
+<header><div class="w"><h1>Holder Sybil Scan</h1><p>How much of a Solana token sits in wallets that share the same funder.</p></div></header>
+<nav id="toks" aria-label="Tokens"></nav>
+
+<style>
+#hero{background:var(--zone);border-block:1px solid var(--line)}
+#hero .w{padding-block:26px}
+#title{font-size:clamp(28px,4.4vw,46px);max-width:30ch}
+#sub{margin:10px 0 0;color:var(--mut);font-size:15px}
+#kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
+#kpis div{background:var(--bg);padding:12px 14px}#kpis b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif}#kpis span{font-size:13px;color:var(--mut)}
+#bar{display:flex;height:56px;margin-top:22px;border:1px solid var(--line);overflow:hidden}
+#bar button{border:0;padding:0;height:100%;border-right:1px solid var(--bg)}#bar button:hover{filter:brightness(1.12)}
+#bar .rest{background:repeating-linear-gradient(45deg,var(--line) 0 6px,transparent 6px 12px)}
+</style>
+<section id="hero"><div class="w">
+<h2 id="title">Loading scan…</h2>
+<p id="sub"></p>
+<div id="kpis"></div>
+<div id="bar" role="group" aria-label="Supply by funding source"></div>
+</div></section>
+
+<style>
+#src .w{padding-block:28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:860px){#src .w{grid-template-columns:minmax(0,1fr)}}
+h3{font-size:20px;margin-bottom:12px}
+.row{display:grid;grid-template-columns:12px minmax(0,1fr) 64px;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;border:0;background:none;text-align:left;border-bottom:1px solid var(--line)}
+.row:hover,.row.on{background:var(--zone)}
+.sw{width:12px;height:12px;border-radius:2px}.row em{font-style:normal;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.row .tr{grid-column:2/4;height:6px;background:var(--zone);border-radius:3px;overflow:hidden}.row .tr i{display:block;height:100%}
+.row small{display:block;color:var(--mut);font-size:13px}
+#tip{position:fixed;z-index:9;max-width:300px;background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:6px;font-size:13px;pointer-events:none;display:none}
+#tip div{display:flex;justify-content:space-between;gap:14px}#tip b{font-weight:600}
+</style>
+<section id="src"><div class="w">
+<div><h3>Supply by funding source</h3><p class="mut" style="margin:0 0 10px;font-size:14px">Hover a share to see who is inside it. Click to list the wallets.</p><div id="legend"></div></div>
+<div><h3>Largest same-funder groups</h3><p class="mut" style="margin:0 0 10px;font-size:14px">Holders of this token whose first SOL or first fee came from the same wallet.</p><div id="clus"></div></div>
+</div></section>
+<div id="tip" role="tooltip"></div>
+
+<style>
+#list{background:var(--zone);border-top:1px solid var(--line)}#list .w{padding-block:28px}
+#list header{background:none;color:inherit;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+table{width:100%;border-collapse:collapse;font-size:14px;background:var(--bg)}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;font-size:13px;color:var(--mut)}td.n{text-align:right;font-variant-numeric:tabular-nums}
+.pos{color:#138a4b}.neg{color:var(--red)}
+#more,#close{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<section id="list" hidden><div class="w">
+<header><h3 id="lt"></h3><button id="close" type="button">Close list</button></header>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Wallet</th><th>Holds</th><th>Value</th><th>PnL</th><th>Funded by</th><th>Funded on</th><th>Txs</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p><button id="more" type="button" hidden>Show more</button></p>
+</div></section>
+
+<style>
+footer .w{padding-block:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;font-size:14px}
+footer h3{font-size:17px;margin-bottom:6px}footer p{margin:0 0 8px}
+</style>
+<footer><div class="w">
+<div><h3>Method</h3><p>For each token we take the holders with at least 0.05% of supply (and the top 40 from CoinGecko), then find the wallet that sent each one its first SOL or paid its first fee. Holders that share a funder form a group.</p><p>A group is a <b>strong cluster</b> when its wallets are new (median under 50 transactions) and were funded within 7 days. Exchanges, bridges and protocols are split out by name. A funder seen across 3+ tokens for months is treated as a service, not an operator. Wallets with too much history to trace show as old and active.</p></div>
+<div><h3>Read it with care</h3><p>A shared funder is a signal, not proof: one person, a team treasury, a market maker or a bundler can all look alike. Check the wallets yourself before acting on it.</p><p class="mut" id="when"></p></div>
+<div><h3>Data</h3><p>Token data, top holders and PnL: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Funding history: Solana RPC.</p><p class="mut">Built for the CoinGecko × Superteam Long Tail hackathon.</p></div>
+</div></footer>
+
+<script>
+{
+const API='https://qzocepzetsegxjmwmoej.supabase.co/functions/v1/hss_publico';
+const C={cluster_fuerte:['Strong cluster','#e5322d'],cluster_medio:['Medium cluster','#f08c2e'],exchange:['Exchanges','#1240e0'],puente:['Bridges','#5b7cfa'],protocolo:['Protocols','#3aa7e0'],otra_entidad:['Other labelled entities','#6b5bd6'],mezclador:['Mixers','#2b2b2b'],hacker:['Hackers & exploiters','#7a1010'],servicio_probable:['Likely service','#2bb0a6'],revisar:['Needs review','#b88cf0'],individual:['Own funder','#aebbe0'],antigua_activa:['Old & active wallets','#8a8f9c'],sin_dato:['No data','#d4d8e3']};
+const ORD=Object.keys(C);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short=a=>a?esc(a.slice(0,4)+'…'+a.slice(-4)):'';
+const pc=x=>x==null?'—':(x<0.1&&x>0?x.toFixed(2):x.toFixed(1))+'%';
+const usd=x=>x==null?'—':'$'+(Math.abs(x)>=1e6?(x/1e6).toFixed(2)+'M':Math.abs(x)>=1e3?(x/1e3).toFixed(1)+'k':Math.round(x));
+const sol=a=>`<a href="https://solscan.io/account/${esc(a)}" target="_blank" rel="noopener">${short(a)}</a>`;
+let D,T,W={},cur,rows=[],shown=0;
+
+const tip=$('tip');
+function showTip(e,cls){const r=D.resumen.find(x=>x.mint===T.mint&&x.clase===cls);if(!r)return;
+ const d=(r.desglose||[]).slice(0,8),named=['exchange','puente','protocolo','otra_entidad','mezclador','hacker'].includes(cls);
+ tip.innerHTML=`<b>${esc(C[cls][0])} · ${pc(+r.pct)} of supply</b>`+d.map(x=>`<div><span>${named||x.entidad==='others'||x.entidad==='sin fondeadora'?esc(x.entidad==='sin fondeadora'?'no funder found':x.entidad):'funder '+short(x.entidad)} (${x.wallets})</span><b>${x.pct_de_clase}%</b></div>`).join('')+`<div><span>Click to list all ${r.wallets}</span></div>`;
+ tip.style.display='block';move(e)}
+function move(e){const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=Math.min(e.clientY+14,innerHeight-tip.offsetHeight-8);tip.style.left=x+'px';tip.style.top=y+'px'}
+function hide(){tip.style.display='none'}
+function hook(el){el.addEventListener('mouseenter',e=>showTip(e,el.dataset.c));el.addEventListener('mousemove',move);el.addEventListener('mouseleave',hide);el.addEventListener('focus',()=>{const b=el.getBoundingClientRect();showTip({clientX:b.left,clientY:b.bottom},el.dataset.c)});el.addEventListener('blur',hide);el.addEventListener('click',()=>{hide();openList({clase:el.dataset.c})})}
+
+function finding(r,sum){const f=r.cluster_fuerte,m=r.cluster_medio;
+ if(f&&+f.pct>=5)return `${f.wallets} same-funder wallets hold ${pc(+f.pct)} of ${T.simbolo}`;
+ if(f||m){const p=(+(f?.pct||0))+(+(m?.pct||0));return `${pc(p)} of ${T.simbolo} sits in same-funder groups`}
+ return `No same-funder groups found in ${T.simbolo}'s scanned holders`}
+
+function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=true;
+ document.querySelectorAll('#toks button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mint));
+ const R={};D.resumen.filter(x=>x.mint===mint).forEach(x=>R[x.clase]=x);
+ const sum=Object.values(R).reduce((a,x)=>a+(+x.pct),0),rest=Math.max(0,100-sum);
+ const cl=(+(R.cluster_fuerte?.pct||0))+(+(R.cluster_medio?.pct||0));
+ $('title').textContent=finding(R,sum);
+ $('sub').textContent=`${T.nombre} · FDV ${usd(+T.fdv)} · ${(T.n_holders||0).toLocaleString('en')} holders · ${Object.values(R).reduce((a,x)=>a+x.wallets,0).toLocaleString('en')} wallets traced`;
+ const k=[[pc(cl),'of supply in same-funder groups'],[pc(+(R.cluster_fuerte?.pct||0)),'in strong clusters (new wallets)'],[pc(+(R.exchange?.pct||0)),'funded straight from exchanges'],[usd(((+R.cluster_fuerte?.usd||0)+(+R.cluster_medio?.usd||0))||null),'value held by those groups']];
+ $('kpis').innerHTML=k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+ const cls=ORD.filter(c=>R[c]&&+R[c].pct>0);
+ $('bar').innerHTML=cls.map(c=>`<button type="button" data-c="${c}" style="flex:${+R[c].pct} 0 0;background:${C[c][1]}" aria-label="${esc(C[c][0])} ${pc(+R[c].pct)}"></button>`).join('')+(rest>0.05?`<span class="rest" style="flex:${rest} 0 0" title="Holders under 0.05% not traced"></span>`:'');
+ const mx=Math.max(...cls.map(c=>+R[c].pct),rest,1);
+ $('legend').innerHTML=cls.map(c=>`<button class="row" type="button" data-c="${c}"><span class="sw" style="background:${C[c][1]}"></span><span>${esc(C[c][0])}<small>${R[c].wallets} wallets${R[c].pnl!=null?' · PnL '+usd(+R[c].pnl):''}</small></span><em>${pc(+R[c].pct)}</em><span class="tr"><i style="width:${100*R[c].pct/mx}%;background:${C[c][1]}"></i></span></button>`).join('')+(rest>0.05?`<div class="row"><span class="sw rest" style="background:repeating-linear-gradient(45deg,var(--line) 0 3px,transparent 3px 6px)"></span><span>Small holders, not traced<small>under 0.05% each</small></span><em>${pc(rest)}</em></div>`:'');
+ document.querySelectorAll('#bar button,#legend button').forEach(hook);
+ $('clus').innerHTML='<p class="mut">Loading groups…</p>';
+ wallets(mint).then(ws=>{if(T.mint!==mint)return;const g={};
+  ws.filter(w=>w.clase==='cluster_fuerte'||w.clase==='cluster_medio').forEach(w=>{(g[w.fondeador]??={f:w.fondeador,c:w.clase,n:0,p:0,v:0,pn:null}),g[w.fondeador].n++,g[w.fondeador].p+=+w.pct,g[w.fondeador].v+=+(w.usd||0);if(w.pnl!=null)g[w.fondeador].pn=(g[w.fondeador].pn||0)+(+w.pnl)});
+  const L=Object.values(g).sort((a,b)=>b.p-a.p).slice(0,12),m2=Math.max(...L.map(x=>x.p),1);
+  $('clus').innerHTML=L.length?L.map(x=>`<button class="row" type="button" data-f="${esc(x.f)}"><span class="sw" style="background:${C[x.c][1]}"></span><span>Funder ${short(x.f)}<small>${x.n} wallets · ${usd(x.v)}${x.pn!=null?' · PnL '+usd(x.pn):''}</small></span><em>${pc(x.p)}</em><span class="tr"><i style="width:${100*x.p/m2}%;background:${C[x.c][1]}"></i></span></button>`).join(''):'<p class="mut">None in this token.</p>';
+  document.querySelectorAll('#clus button').forEach(b=>b.addEventListener('click',()=>openList({fondeador:b.dataset.f})));
+ }).catch(()=>$('clus').innerHTML='<p class="mut">Could not load wallets.</p>');
+}
+
+async function wallets(m){if(!W[m]){const j=await fetch(API+'?mint='+encodeURIComponent(m)).then(r=>r.json());W[m]=j.wallets||[]}return W[m]}
+
+async function openList(f){const ws=await wallets(T.mint);rows=ws.filter(w=>f.clase?w.clase===f.clase:w.fondeador===f.fondeador);shown=0;
+ const p=rows.reduce((a,w)=>a+(+w.pct),0);
+ $('lt').textContent=(f.clase?C[f.clase][0]:'Wallets funded by '+f.fondeador.slice(0,4)+'…'+f.fondeador.slice(-4))+` · ${rows.length} wallets · ${pc(p)} of ${T.simbolo}`;
+ $('tb').innerHTML='';$('list').hidden=false;more();$('list').scrollIntoView({behavior:'smooth'})}
+function more(){const n=rows.slice(shown,shown+100);shown+=n.length;
+ $('tb').insertAdjacentHTML('beforeend',n.map((w,i)=>`<tr><td>${shown-n.length+i+1}</td><td>${sol(w.direccion)}</td><td class="n">${pc(+w.pct)}</td><td class="n">${usd(w.usd==null?null:+w.usd)}</td><td class="n ${w.pnl>0?'pos':w.pnl<0?'neg':''}">${w.pnl==null?'—':usd(+w.pnl)}</td><td>${w.entidad?esc(w.entidad):w.fondeador?sol(w.fondeador):'—'}</td><td>${esc(w.fondeo_fecha||'—')}</td><td class="n">${w.n_firmas==null?'—':w.n_firmas>=5000?'5,000+':w.n_firmas.toLocaleString('en')}</td></tr>`).join(''));
+ $('more').hidden=shown>=rows.length}
+$('more').addEventListener('click',more);
+$('close').addEventListener('click',()=>{$('list').hidden=true;$('src').scrollIntoView({behavior:'smooth'})});
+
+fetch(API).then(r=>r.json()).then(j=>{D=j;
+ const score=m=>D.resumen.filter(x=>x.mint===m&&/^cluster/.test(x.clase)).reduce((a,x)=>a+(+x.pct),0);
+ D.tokens.sort((a,b)=>score(b.mint)-score(a.mint));
+ $('toks').innerHTML=D.tokens.map(t=>`<button type="button" data-m="${esc(t.mint)}" aria-pressed="false">${esc(t.simbolo)}<small>${pc(score(t.mint))} in groups</small></button>`).join('');
+ document.querySelectorAll('#toks button').forEach(b=>b.addEventListener('click',()=>render(b.dataset.m)));
+ const last=D.tokens.map(t=>t.escaneado).sort().pop();$('when').textContent=last?'Scanned '+new Date(last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
+ render(D.tokens[0].mint);
+}).catch(()=>{$('title').textContent='Could not load the scan';$('sub').textContent='The data service did not answer. Try again in a moment.'});
+}
+</script>
+</body>
+</html>
