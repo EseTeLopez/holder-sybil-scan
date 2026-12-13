@@ -3,7 +3,10 @@
 create table if not exists public.hss_tokens (
   mint text primary key, simbolo text, nombre text, grupo text,
   fdv numeric, liquidez numeric, vol24 numeric, compradores24 integer, vendedores24 integer,
-  creado timestamptz, escaneado timestamptz, n_holders integer);
+  creado timestamptz, escaneado timestamptz, n_holders integer,
+  estado text default 'completo',   -- 'top40' while an on-demand scan is loading the full holder list
+  origen text default 'demo',       -- 'usuario' for tokens requested from the page (max 10 per 24 h)
+  pedido timestamptz);
 
 create table if not exists public.hss_holders (
   mint text, rango integer, direccion text, etiqueta text, cantidad numeric, pct numeric, valor_usd numeric,
@@ -47,7 +50,8 @@ g as (
   from h0 where estado='hecho' and fondeador is not null group by 1,2)
 select h0.mint, t.simbolo, h0.direccion, h0.rango, round(h0.pct,4) pct, round(h0.valor_usd,2) usd, round(h0.pnl,2) pnl,
   h0.compras, h0.ventas, h0.fondeador, fd.entidad, h0.fecha fondeo_fecha, h0.n_firmas,
-  case when h0.estado='muchas_tx' then 'antigua_activa'                       -- too much history to trace
+  case when h0.estado='pendiente' then 'pendiente'                          -- funding not traced yet
+       when h0.estado='muchas_tx' then 'antigua_activa'                       -- too much history to trace
        when h0.estado<>'hecho' or h0.fondeador is null then 'sin_dato'
        when fd.cat is not null then fd.cat                                     -- labelled exchange / bridge / ...
        when fd.tokens>=3 and fd.dias>60 then 'servicio_probable'               -- funder seen across 3+ tokens for months
@@ -75,3 +79,14 @@ select w.mint, w.simbolo, w.clase, count(*) wallets, round(sum(w.pct),3) pct, ro
 from hss_wallets w group by 1,2,3;
 
 revoke all on public.hss_wallets, public.hss_clusters, public.hss_resumen from anon, authenticated;
+
+-- On-demand scans (pg_cron + pg_net). Replace the URL and secret with yours.
+-- 1) funding trace: every minute, 150 queued wallets
+-- select cron.schedule('hss_fondeo','* * * * *',$$select net.http_post('https://<project>.supabase.co/functions/v1/hss',
+--   '{"accion":"fondeo","n":150,"par":4}'::jsonb, headers:='{"Content-Type":"application/json","x-secreto":"<SCAN_SECRET>"}'::jsonb)
+--   where exists (select 1 from public.hss_fondeo where estado='pendiente')$$);
+-- 2) full holder list for one newly requested token per minute
+-- select cron.schedule('hss_tick','* * * * *',$$with m as (update public.hss_tokens set estado='completo'
+--   where mint=(select mint from public.hss_tokens where estado='top40' order by pedido limit 1) returning mint)
+--   select net.http_post('https://<project>.supabase.co/functions/v1/hss', jsonb_build_object('accion','todos','mints',jsonb_build_array(mint)),
+--   headers:='{"Content-Type":"application/json","x-secreto":"<SCAN_SECRET>"}'::jsonb) from m$$);

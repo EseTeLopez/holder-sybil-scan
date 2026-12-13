@@ -16,6 +16,8 @@ Example from the first scan: in QLAUDIA, 622 wallets created on the same two day
 
 ## What you can do on the page
 
+- **Scan any Solana token**: paste its address. The token and its top 40 holders with PnL come from CoinGecko at once; the funding trace and the full holder list run in the background and the page updates every 15 seconds. Up to 10 new tokens a day; tokens already scanned stay available to everyone.
+- Search the scanned tokens by symbol, name or address.
 - Pick a token (tabs are sorted by the share held in same-funder groups).
 - Read the headline finding and key figures: % in groups, % in strong clusters, % funded straight from exchanges, value held.
 - Hover any share to see who is inside it (e.g. Exchanges 9.2% → Binance 43%, KuCoin 17.4%, Crypto.com 9.2%…).
@@ -32,7 +34,7 @@ Example from the first scan: in QLAUDIA, 622 wallets created on the same two day
    - *Likely service*: a funder seen across 3+ tokens over more than 60 days (relayers, trading terminals).
    - *Old & active*: too much history to trace the first funding.
    - *Own funder*: nobody else among the traced holders shares it.
-4. **Page** — a static `index.html` that calls a read-only edge function (`hss_publico`). No keys reach the browser.
+4. **Page** — a static `index.html` that calls the `hss_publico` edge function: read-only, except for requesting a scan of a new token (validated against CoinGecko, capped at 10 a day). No keys reach the browser.
 
 A shared funder is a signal, not proof: one person, a team treasury, a market maker or a bundler can look alike.
 
@@ -69,7 +71,7 @@ supabase/functions/hss_publico/    public read-only API used by the page
    supabase functions deploy hss_publico --no-verify-jwt
    ```
 4. Add tokens: `insert into hss_tokens (mint) values ('<mint address>');`
-5. Run the scanner (header `x-secreto: $SCAN_SECRET`): `{"accion":"holders"}`, then `{"accion":"todos"}`, then `{"accion":"fondeo"}` repeatedly (or from `pg_cron`) until no wallets are pending.
+5. Run the scanner (header `x-secreto: $SCAN_SECRET`): `{"accion":"holders"}`, then `{"accion":"todos"}`, then `{"accion":"fondeo"}` repeatedly until no wallets are pending. To scan tokens requested from the page, schedule the two `pg_cron` jobs at the end of `schema.sql`.
 6. Optionally fill `hss_labels` with exchange/bridge addresses.
 7. Set `API` at the bottom of `index.html` to your `hss_publico` URL and open the page (or serve it with GitHub Pages).
 

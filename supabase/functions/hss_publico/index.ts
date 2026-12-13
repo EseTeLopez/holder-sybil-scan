@@ -1,25 +1,63 @@
-// Holder Sybil Scan - public READ-ONLY API used by index.html.
-// It only reads the hss_tokens / hss_resumen / hss_wallets views. No API keys are exposed.
-// GET            -> { tokens:[...], resumen:[...] }  (per-entity breakdown trimmed to 12 + 'others')
-// GET ?mint=X    -> { wallets:[...] } for that token
+// Holder Sybil Scan - public API used by index.html. No keys reach the browser.
+// GET            -> { tokens, resumen, cupo }   (per-entity breakdown trimmed to 12 + 'others')
+// GET ?mint=X    -> { wallets } for that token
+// POST {mint}    -> request a scan of a new Solana token (max 10 new tokens per 24 h).
+//                   Stage 1 runs here: CoinGecko token data + top 40 holders with PnL, queued for the funding trace.
+//                   Stage 2 (full holder list) and the funding trace run from pg_cron.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
-const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } });
+const LIMITE = 10;
+const CG = 'https://pro-api.coingecko.com/api/v3';
+const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'content-type' };
+const json = (b: unknown, s = 200, cache = true) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': cache ? 'public, max-age=20' : 'no-store' } });
+const num = (x: any) => (x === null || x === undefined || x === '' ? null : Number(x));
+const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-  if (req.method !== 'GET') return json({ error: 'GET only' }, 405);
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-  const mint = new URL(req.url).searchParams.get('mint');
+  const desde = new Date(Date.now() - 86400000).toISOString();
+  const cupo = async () => { const { count } = await sb.from('hss_tokens').select('mint', { count: 'exact', head: true }).eq('origen', 'usuario').gte('pedido', desde); return Math.max(0, LIMITE - (count || 0)); };
   try {
+    if (req.method === 'POST') {
+      const body = await req.json().catch(() => ({}));
+      const mint = String(body.mint || '').trim();
+      if (!MINT.test(mint)) return json({ error: 'That is not a Solana token address.' }, 400, false);
+      const { data: ya } = await sb.from('hss_tokens').select('mint,estado').eq('mint', mint).maybeSingle();
+      if (ya) return json({ ok: true, mint, estado: ya.estado, ya: true }, 200, false);
+      if ((await cupo()) <= 0) return json({ error: `The daily limit of ${LIMITE} new tokens is reached. Try again tomorrow.` }, 429, false);
+      const key = Deno.env.get('COINGECKO_HACK_KEY') || '';
+      const get = async (p: string) => fetch(CG + p, { headers: { 'x-cg-pro-api-key': key, accept: 'application/json' } });
+      const r1 = await get(`/onchain/networks/solana/tokens/${mint}`);
+      if (r1.status === 404) return json({ error: 'CoinGecko does not list this token on Solana.' }, 404, false);
+      if (!r1.ok) return json({ error: 'CoinGecko did not answer. Try again in a minute.' }, 502, false);
+      const a = (await r1.json())?.data?.attributes || {};
+      const now = new Date().toISOString();
+      const { error: e1 } = await sb.from('hss_tokens').insert({ mint, simbolo: a.symbol, nombre: a.name, fdv: num(a.fdv_usd), escaneado: now, estado: 'top40', origen: 'usuario', pedido: now });
+      if (e1) return json({ ok: true, mint, estado: 'top40', ya: true }, 200, false); // inserted by a parallel request
+      const r2 = await get(`/onchain/networks/solana/tokens/${mint}/top_holders?holders=40&include_pnl_details=true`);
+      let n = 0;
+      if (r2.ok) {
+        const hs = (await r2.json())?.data?.attributes?.holders || [];
+        const rows = hs.map((h: any) => ({ mint, rango: h.rank, direccion: h.address, etiqueta: h.label, cantidad: num(h.amount), pct: num(h.percentage), valor_usd: num(h.value), precio_medio: num(h.average_buy_price_usd), compras: num(h.total_buy_count), ventas: num(h.total_sell_count), pnl_no_realizado: num(h.unrealized_pnl_usd), pnl_realizado: num(h.realized_pnl_usd), escaneado: now }));
+        if (rows.length) await sb.from('hss_holders').upsert(rows);
+        const cola = rows.filter((r: any) => !/^LP$/i.test(r.etiqueta || '')).map((r: any) => ({ direccion: r.direccion }));
+        if (cola.length) await sb.from('hss_fondeo').upsert(cola, { onConflict: 'direccion', ignoreDuplicates: true });
+        n = rows.length;
+      }
+      await sb.from('ejecuciones').insert({ funcion: 'hss_publico', resultado: { accion: 'pedir', mint, holders: n } });
+      return json({ ok: true, mint, estado: 'top40', simbolo: a.symbol, holders: n }, 200, false);
+    }
+    if (req.method !== 'GET') return json({ error: 'method not allowed' }, 405, false);
+    const mint = new URL(req.url).searchParams.get('mint');
     if (mint) {
-      if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) return json({ error: 'invalid mint' }, 400);
+      if (!MINT.test(mint)) return json({ error: 'invalid mint' }, 400);
       const { data, error } = await sb.from('hss_wallets').select('direccion,rango,pct,usd,pnl,compras,ventas,fondeador,entidad,fondeo_fecha,n_firmas,clase').eq('mint', mint).order('pct', { ascending: false }).limit(5000);
       if (error) throw error;
       return json({ mint, wallets: data });
     }
-    const [t, r] = await Promise.all([
-      sb.from('hss_tokens').select('mint,simbolo,nombre,fdv,n_holders,escaneado'),
+    const [t, r, c] = await Promise.all([
+      sb.from('hss_tokens').select('mint,simbolo,nombre,fdv,n_holders,escaneado,estado,origen,pedido'),
       sb.from('hss_resumen').select('mint,clase,wallets,pct,usd,pnl,desglose'),
+      cupo(),
     ]);
     if (t.error) throw t.error; if (r.error) throw r.error;
     const resumen = (r.data || []).map((x: any) => {
@@ -29,6 +67,6 @@ Deno.serve(async (req: Request) => {
       top.push({ entidad: 'others', wallets: rest.reduce((a: number, y: any) => a + y.wallets, 0), pct: rest.reduce((a: number, y: any) => a + Number(y.pct), 0), pct_de_clase: Math.round(rest.reduce((a: number, y: any) => a + Number(y.pct_de_clase), 0) * 10) / 10 });
       return { ...x, desglose: top };
     });
-    return json({ fuente: 'Data provided by CoinGecko (onchain API) + Solana RPC', tokens: t.data, resumen });
-  } catch (_e) { return json({ error: 'internal error' }, 500); }
+    return json({ fuente: 'Data provided by CoinGecko (onchain API) + Solana RPC', limite: LIMITE, cupo: c, tokens: t.data, resumen });
+  } catch (_e) { return json({ error: 'internal error' }, 500, false); }
 });
