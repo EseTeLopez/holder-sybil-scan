@@ -39,6 +39,7 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 #hero .w{padding-block:26px}
 #title{font-size:clamp(28px,4.4vw,46px);max-width:30ch}
 #sub{margin:10px 0 0;color:var(--mut);font-size:15px}
+#meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px}#meta span{padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg)}#meta .warn{border-color:var(--red);color:var(--red);font-weight:600}
 #kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
 #kpis div{background:var(--bg);padding:12px 14px}#kpis b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif}#kpis span{font-size:13px;color:var(--mut)}
 #bar{display:flex;height:56px;margin-top:22px;border:1px solid var(--line);overflow:hidden}
@@ -48,6 +49,7 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 <section id="hero"><div class="w">
 <h2 id="title">Loading scan…</h2>
 <p id="sub"></p>
+<div id="meta"></div>
 <div id="kpis"></div>
 <div id="bar" role="group" aria-label="Supply by funding source"></div>
 </div></section>
@@ -131,6 +133,10 @@ function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=
  const pend=R.pendiente?.wallets||0;
  $('title').textContent=(pend||T.estado==='top40')&&!R.cluster_fuerte&&!R.cluster_medio?`Scanning ${T.simbolo}…`:finding(R,sum);
  $('sub').textContent=`${T.nombre} · FDV ${usd(+T.fdv)} · ${(T.n_holders||0).toLocaleString('en')} holders · ${Object.values(R).reduce((a,x)=>a+x.wallets,0).toLocaleString('en')} wallets traced`+(pend?` · ${pend} still being traced, this page updates by itself`:T.estado==='top40'?' · loading the full holder list…':'');
+ const fd=d=>d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+ const lp=T.launchpad==='launchpad'?'launchpad token':T.launchpad;
+ const mt=[lp?esc(lp)+(T.graduado?' · graduated '+fd(T.graduado_en):T.graduado===false?' · on bonding curve':''):'',T.creador?`creator ${sol(T.creador)}`:'',T.creador_pct>=20?`<span class="warn">creator holds ${pc(+T.creador_pct)}</span>`:'',T.gt_score!=null?`GT score ${Math.round(T.gt_score)}/100`:'',`data as of ${fd(T.escaneado)}`].filter(Boolean);
+ $('meta').innerHTML=mt.map(x=>x.startsWith('<span')?x:`<span>${x}</span>`).join('');
  const k=[[pc(cl),'of supply in same-funder groups'],[pc(+(R.cluster_fuerte?.pct||0)),'in strong clusters (new wallets)'],[pc(+(R.exchange?.pct||0)),'funded straight from exchanges'],[usd(((+R.cluster_fuerte?.usd||0)+(+R.cluster_medio?.usd||0))||null),'value held by those groups']];
  $('kpis').innerHTML=k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
  const cls=ORD.filter(c=>R[c]&&+R[c].pct>0);
@@ -154,7 +160,7 @@ async function openList(f){const ws=await wallets(T.mint);rows=ws.filter(w=>f.cl
  $('lt').textContent=(f.clase?C[f.clase][0]:'Wallets funded by '+f.fondeador.slice(0,4)+'…'+f.fondeador.slice(-4))+` · ${rows.length} wallets · ${pc(p)} of ${T.simbolo}`;
  $('tb').innerHTML='';$('list').hidden=false;more();$('list').scrollIntoView({behavior:'smooth'})}
 function more(){const n=rows.slice(shown,shown+100);shown+=n.length;
- $('tb').insertAdjacentHTML('beforeend',n.map((w,i)=>`<tr><td>${shown-n.length+i+1}</td><td>${sol(w.direccion)}</td><td class="n">${pc(+w.pct)}</td><td class="n">${usd(w.usd==null?null:+w.usd)}</td><td class="n ${w.pnl>0?'pos':w.pnl<0?'neg':''}">${w.pnl==null?'—':usd(+w.pnl)}</td><td>${w.entidad?esc(w.entidad):w.fondeador?sol(w.fondeador):'—'}</td><td>${esc(w.fondeo_fecha||'—')}</td><td class="n">${w.n_firmas==null?'—':w.n_firmas>=5000?'5,000+':w.n_firmas.toLocaleString('en')}</td></tr>`).join(''));
+ $('tb').insertAdjacentHTML('beforeend',n.map((w,i)=>`<tr><td>${shown-n.length+i+1}</td><td>${sol(w.direccion)}${w.direccion===T.creador?' <b>creator</b>':''}</td><td class="n">${pc(+w.pct)}</td><td class="n">${usd(w.usd==null?null:+w.usd)}</td><td class="n ${w.pnl>0?'pos':w.pnl<0?'neg':''}">${w.pnl==null?'—':usd(+w.pnl)}</td><td>${w.fondeador&&w.fondeador===T.creador?'<b>Token creator</b> '+sol(w.fondeador):w.entidad?esc(w.entidad):w.fondeador?sol(w.fondeador):'—'}</td><td>${esc(w.fondeo_fecha||'—')}</td><td class="n">${w.n_firmas==null?'—':w.n_firmas>=5000?'5,000+':w.n_firmas.toLocaleString('en')}</td></tr>`).join(''));
  $('more').hidden=shown>=rows.length}
 $('more').addEventListener('click',more);
 $('close').addEventListener('click',()=>{$('list').hidden=true;$('src').scrollIntoView({behavior:'smooth'})});

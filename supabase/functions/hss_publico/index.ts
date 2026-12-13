@@ -11,6 +11,20 @@ const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods
 const json = (b: unknown, s = 200, cache = true) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': cache ? 'public, max-age=20' : 'no-store' } });
 const num = (x: any) => (x === null || x === undefined || x === '' ? null : Number(x));
 const MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const LP: [string, string][] = [['pump-fun', 'pump.fun'], ['bonk', 'letsbonk.fun'], ['bags', 'Bags'], ['believe', 'Believe'], ['moonshot', 'Moonshot'], ['boop', 'boop.fun'], ['launchlab', 'Raydium LaunchLab'], ['heaven', 'Heaven'], ['jupiter', 'Jupiter Studio'], ['daos', 'daos.fun'], ['meteora', 'Meteora DBC']];
+const cgGet = (p: string) => fetch(CG + p, { headers: { 'x-cg-pro-api-key': Deno.env.get('COINGECKO_API_KEY') || '', accept: 'application/json' } });
+// Launchpad, graduation and creator wallet from CoinGecko token info (falls back to the mint suffix)
+async function info(sb: any, mint: string) {
+  const r = await cgGet(`/onchain/networks/solana/tokens/${mint}/info`);
+  const a = r.ok ? ((await r.json())?.data?.attributes || {}) : {};
+  const cats: string[] = a.gt_category_ids || [];
+  let lp = LP.find(([k]) => cats.some((c) => c.includes(k)))?.[1] || null;
+  if (!lp) lp = /pump$/.test(mint) ? 'pump.fun' : /bonk$/.test(mint) ? 'letsbonk.fun' : /BAGS$/.test(mint) ? 'Bags' : (a.launchpad_details ? 'launchpad' : null);
+  const d = a.launchpad_details || null;
+  const row = { launchpad: lp, graduado: d ? !!d.completed : null, graduado_en: d?.completed_at || null, creador: a.developer_address || null, creador_pct: num(a.developer_holding_percentage), gt_score: num(a.gt_score), info_en: new Date().toISOString() };
+  await sb.from('hss_tokens').update(row).eq('mint', mint);
+  return { mint, ok: r.ok, ...row };
+}
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -19,13 +33,19 @@ Deno.serve(async (req: Request) => {
   try {
     if (req.method === 'POST') {
       const body = await req.json().catch(() => ({}));
+      if (body.accion === 'info') { // internal: refresh token info (needs the project secret)
+        if ((req.headers.get('x-secreto') ?? '') !== (Deno.env.get('SCAN_SECRET') ?? '\u0000')) return json({ error: 'unauthorized' }, 401, false);
+        const q = sb.from('hss_tokens').select('mint');
+        const { data: ts } = await (body.todos ? q : q.is('info_en', null));
+        const out = []; for (const t of ts || []) out.push(await info(sb, t.mint));
+        return json({ hechas: out.length, tokens: out }, 200, false);
+      }
       const mint = String(body.mint || '').trim();
       if (!MINT.test(mint)) return json({ error: 'That is not a Solana token address.' }, 400, false);
       const { data: ya } = await sb.from('hss_tokens').select('mint,estado').eq('mint', mint).maybeSingle();
       if (ya) return json({ ok: true, mint, estado: ya.estado, ya: true }, 200, false);
       if ((await cupo()) <= 0) return json({ error: `The daily limit of ${LIMITE} new tokens is reached. Try again tomorrow.` }, 429, false);
-      const key = Deno.env.get('COINGECKO_HACK_KEY') || '';
-      const get = async (p: string) => fetch(CG + p, { headers: { 'x-cg-pro-api-key': key, accept: 'application/json' } });
+      const get = cgGet;
       const r1 = await get(`/onchain/networks/solana/tokens/${mint}`);
       if (r1.status === 404) return json({ error: 'CoinGecko does not list this token on Solana.' }, 404, false);
       if (!r1.ok) return json({ error: 'CoinGecko did not answer. Try again in a minute.' }, 502, false);
@@ -43,6 +63,7 @@ Deno.serve(async (req: Request) => {
         if (cola.length) await sb.from('hss_fondeo').upsert(cola, { onConflict: 'direccion', ignoreDuplicates: true });
         n = rows.length;
       }
+      await info(sb, mint).catch(() => null);
       await sb.from('ejecuciones').insert({ funcion: 'hss_publico', resultado: { accion: 'pedir', mint, holders: n } });
       return json({ ok: true, mint, estado: 'top40', simbolo: a.symbol, holders: n }, 200, false);
     }
@@ -55,7 +76,7 @@ Deno.serve(async (req: Request) => {
       return json({ mint, wallets: data });
     }
     const [t, r, c] = await Promise.all([
-      sb.from('hss_tokens').select('mint,simbolo,nombre,fdv,n_holders,escaneado,estado,origen,pedido'),
+      sb.from('hss_tokens').select('mint,simbolo,nombre,fdv,n_holders,escaneado,estado,origen,pedido,launchpad,graduado,graduado_en,creador,creador_pct,gt_score'),
       sb.from('hss_resumen').select('mint,clase,wallets,pct,usd,pnl,desglose'),
       cupo(),
     ]);

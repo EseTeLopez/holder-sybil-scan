@@ -41,6 +41,7 @@ A shared funder is a signal, not proof: one person, a team treasury, a market ma
 ## How the CoinGecko API is used
 
 - `GET /onchain/networks/solana/tokens/{address}` — token name, symbol and FDV for the header and USD values.
+- `GET /onchain/networks/solana/tokens/{address}/info` — launchpad (e.g. pump.fun), graduation time, creator wallet and the share it still holds, GeckoTerminal score. The page flags a creator holding 20%+ and marks the creator when it funded or is one of the holders.
 - `GET /onchain/networks/solana/tokens/{address}/top_holders?holders=40&include_pnl_details=true` — top holders with average buy price, buy/sell counts, realized and unrealized PnL, shown per wallet and summed per cluster.
 
 Data shown on the page is attributed to CoinGecko ("Data provided by CoinGecko").

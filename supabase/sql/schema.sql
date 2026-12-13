@@ -6,7 +6,9 @@ create table if not exists public.hss_tokens (
   creado timestamptz, escaneado timestamptz, n_holders integer,
   estado text default 'completo',   -- 'top40' while an on-demand scan is loading the full holder list
   origen text default 'demo',       -- 'usuario' for tokens requested from the page (max 10 per 24 h)
-  pedido timestamptz);
+  pedido timestamptz,
+  launchpad text, graduado boolean, graduado_en timestamptz,  -- from CoinGecko token info
+  creador text, creador_pct numeric, gt_score numeric, info_en timestamptz);
 
 create table if not exists public.hss_holders (
   mint text, rango integer, direccion text, etiqueta text, cantidad numeric, pct numeric, valor_usd numeric,
