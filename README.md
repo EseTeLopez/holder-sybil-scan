@@ -6,7 +6,7 @@ Holder Sybil Scan takes a token's holders, finds who sent each wallet its first 
 
 Live demo: **https://esetelopez.github.io/holder-sybil-scan/**
 
-Example from the first scan: in QLAUDIA, 622 wallets created on the same two days, whose first transaction was paid by one throw‑away wallet (it funded 8,372 accounts and closed itself within 48 hours), hold **63.5% of the supply** and 39 of the top 40 positions.
+Example from the first scan: in QLAUDIA, 622 wallets created on the same two days, whose first transaction was paid by one throw‑away wallet (it funded 8,372 accounts and later moved out 1,245 SOL in a single transaction), hold **63.5% of the supply** and 39 of the top 40 positions.
 
 ## Screenshots
 
@@ -78,6 +78,6 @@ supabase/functions/hss_publico/    public read-only API used by the page
 
 ## Built during the hackathon (since Dec 1, 2026)
 
-The project grows out of an existing private sybil-research database for EVM and Solana. For Long Tail we built, from scratch: the CoinGecko-based holder scanner, the Solana funding tracer, the classification views, the public read-only API and this page. The private database is not part of this repository and is not used by the scanner.
+The project grows out of an existing private sybil-research database for EVM and Solana. For Long Tail we built, from scratch: the CoinGecko-based holder scanner, the Solana funding tracer, the classification views, the public read-only API and this page. The private database is not part of this repository; the live demo only uses its exchange and bridge address labels.
 
 Built for the CoinGecko × Superteam **Long Tail** hackathon.
