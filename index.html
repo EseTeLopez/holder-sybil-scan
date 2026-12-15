@@ -32,6 +32,30 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 </style>
 <header><div class="w"><h1>Holder Sybil Scan</h1><p>How much of a Solana token sits in wallets that share the same funder.</p></div></header>
 <form id="find" class="w" role="search"><input id="q" type="search" placeholder="Search a token, or paste a Solana token address to scan it" autocomplete="off" aria-label="Token symbol or address"><button type="submit">Find or scan</button><p id="msg" class="mut"></p></form>
+<style>
+#home .w{padding-block:22px 34px}
+#home h2{font-size:clamp(30px,5vw,52px);max-width:22ch}
+#home .lead{font-size:18px;max-width:62ch;color:var(--mut);margin:12px 0 0}
+#steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:24px 0 0}
+#steps div{background:var(--bg);padding:14px 16px;font-size:14px}#steps b{display:block;font:600 15px "Space Grotesk",sans-serif;margin-bottom:4px}#steps i{font-style:normal;color:var(--co);font-weight:600;margin-right:6px}
+.cg{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;text-decoration:none}.cg:hover{border-color:var(--co)}
+#home h3{margin:34px 0 12px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+#cards button{display:block;text-align:left;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}#cards button:hover{border-color:var(--co);background:var(--zone)}
+#cards b{font:600 20px "Space Grotesk",sans-serif}#cards small{display:block;color:var(--mut);font-size:13px}#cards .big{display:block;font:600 26px/1.2 "Space Grotesk",sans-serif;margin-top:8px}#cards .hot{color:var(--red)}
+.trk{height:6px;background:var(--zone);border-radius:3px;overflow:hidden;margin-top:6px}.trk i{display:block;height:100%;background:var(--red)}
+#back{border:0;background:none;color:var(--co);font-weight:600;padding:10px 20px;min-height:44px;max-width:1240px;margin:0 auto;display:block;width:100%;text-align:left}
+</style>
+<section id="home"><div class="w">
+<h2>Who really holds this Solana token?</h2>
+<p class="lead">Holder lists show thousands of wallets, not how many people are behind them. Holder Sybil Scan traces each significant holder back to the wallet that funded it and shows how much of the supply sits in wallets that share a funder.</p>
+<div id="steps"><div><b><i>1</i>Top holders + PnL</b>The CoinGecko API gives the token, its top 40 holders and their PnL.</div><div><b><i>2</i>Funding trace</b>For every holder above 0.05% of supply, Solana RPC finds who sent its first SOL or paid its first fee.</div><div><b><i>3</i>Groups</b>Holders that share a funder form a group. Exchanges and bridges are split out by name.</div></div>
+<a class="cg" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Token data, holders and PnL: <b>Data provided by CoinGecko</b></a>
+<h3>Scanned tokens</h3>
+<div id="cards"><p class="mut">Loading…</p></div>
+</div></section>
+<main id="detail" hidden>
+<button id="back" type="button">← All tokens</button>
 <nav id="toks" aria-label="Tokens"></nav>
 
 <style>
@@ -84,9 +108,10 @@ th{font-weight:600;font-size:13px;color:var(--mut)}td.n{text-align:right;font-va
 </style>
 <section id="list" hidden><div class="w">
 <header><h3 id="lt"></h3><button id="close" type="button">Close list</button></header>
-<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Wallet</th><th>Holds</th><th>Value</th><th>PnL</th><th>Funded by</th><th>Funded on</th><th>Txs</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="mut" style="font-size:13px;margin:0 0 8px">PnL comes from CoinGecko for the top 40 holders (its limit for Solana tokens); other wallets show —.</p><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Wallet</th><th>Holds</th><th>Value</th><th>PnL</th><th>Funded by</th><th>Funded on</th><th>Txs</th></tr></thead><tbody id="tb"></tbody></table></div>
 <p><button id="more" type="button" hidden>Show more</button></p>
 </div></section>
+</main>
 
 <style>
 footer .w{padding-block:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:24px;font-size:14px}
@@ -125,7 +150,7 @@ function finding(r,sum){const f=r.cluster_fuerte,m=r.cluster_medio;
  if(f||m){const p=(+(f?.pct||0))+(+(m?.pct||0));return `${pc(p)} of ${T.simbolo} sits in same-funder groups`}
  return `No same-funder groups found in ${T.simbolo}'s scanned holders`}
 
-function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=true;try{history.replaceState(null,'','#'+mint)}catch(e){}
+function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=true;$('home').hidden=true;$('detail').hidden=false;
  document.querySelectorAll('#toks button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mint));
  const R={};D.resumen.filter(x=>x.mint===mint).forEach(x=>R[x.clase]=x);
  const sum=Object.values(R).reduce((a,x)=>a+(+x.pct),0),rest=Math.max(0,100-sum);
@@ -168,29 +193,37 @@ $('close').addEventListener('click',()=>{$('list').hidden=true;$('src').scrollIn
 const busy=m=>D.tokens.find(t=>t.mint===m)?.estado==='top40'||D.resumen.some(x=>x.mint===m&&x.clase==='pendiente');
 const score=m=>D.resumen.filter(x=>x.mint===m&&/^cluster/.test(x.clase)).reduce((a,x)=>a+(+x.pct),0);
 let poll;
-async function load(sel){
+function card(t){const b=busy(t.mint),sc=score(t.mint),fs=+(D.resumen.find(x=>x.mint===t.mint&&x.clase==='cluster_fuerte')?.pct||0);
+ return `<button type="button" data-m="${esc(t.mint)}"><b>${esc(t.simbolo||short(t.mint))}</b><small>${esc(t.nombre||'')}</small><span class="big ${sc>=20?'hot':''}">${b?'scanning…':pc(sc)}</span><small>${b?'funding still being traced':'of supply in same-funder groups'}</small><div class="trk"><i style="width:${Math.min(100,sc)}%"></i></div><small style="margin-top:6px">${fs>0?pc(fs)+' strong cluster · ':''}FDV ${usd(+t.fdv)} · ${t.escaneado?new Date(t.escaneado).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):''}</small></button>`}
+function home(){T=null;hide();clearTimeout(poll);$('detail').hidden=true;$('home').hidden=false;document.title='Holder Sybil Scan'}
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(h&&D.tokens.some(t=>t.mint===h)){render(h);watch(h);document.title=T.simbolo+' · Holder Sybil Scan'}else home()}
+function go(m){if(location.hash.slice(1)!==m)location.hash=m;else route();scrollTo(0,0)}
+addEventListener('hashchange',route);
+$('back').addEventListener('click',()=>{history.pushState(null,'',location.pathname+location.search);route();scrollTo(0,0)});
+async function load(){
  D=await fetch(API,{cache:'no-store'}).then(r=>r.json());if(!D.tokens)throw new Error('no data');
  D.tokens.sort((a,b)=>(busy(b.mint)-busy(a.mint))||score(b.mint)-score(a.mint));
  $('toks').innerHTML=D.tokens.map(t=>`<button type="button" data-m="${esc(t.mint)}" aria-pressed="false">${esc(t.simbolo||short(t.mint))}<small>${busy(t.mint)?'scanning…':pc(score(t.mint))+' in groups'}</small></button>`).join('');
- document.querySelectorAll('#toks button').forEach(b=>b.addEventListener('click',()=>{render(b.dataset.m);watch(b.dataset.m)}));
+ document.querySelectorAll('#toks button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.m)));
+ $('cards').innerHTML=D.tokens.map(card).join('');document.querySelectorAll('#cards button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.m)));
  $('msg').textContent=`${D.tokens.length} tokens scanned · ${D.cupo} of ${D.limite} new scans left today`;
  const last=D.tokens.map(t=>t.escaneado).sort().pop();$('when').textContent=last?'Last scan '+new Date(last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
- const h=location.hash.slice(1),m=[sel,T?.mint,h].find(x=>x&&D.tokens.some(t=>t.mint===x))||D.tokens[0].mint;
- delete W[m];render(m);watch(m);
+ D.tokens.filter(t=>busy(t.mint)).forEach(t=>delete W[t.mint]);
+ if($('list').hidden)route();
 }
-function watch(m){clearTimeout(poll);if(busy(m))poll=setTimeout(()=>{if(T?.mint===m&&$('list').hidden)load(m).catch(()=>watch(m));else watch(m)},15000)}
-$('q').addEventListener('input',()=>{const q=$('q').value.trim().toLowerCase();document.querySelectorAll('#toks button').forEach(b=>{const t=D.tokens.find(x=>x.mint===b.dataset.m);b.hidden=!!q&&!`${t.simbolo} ${t.nombre} ${t.mint}`.toLowerCase().includes(q)})});
+function watch(m){clearTimeout(poll);if(busy(m))poll=setTimeout(()=>{if(T?.mint===m&&$('list').hidden)load().catch(()=>watch(m));else watch(m)},15000)}
+$('q').addEventListener('input',()=>{const q=$('q').value.trim().toLowerCase();document.querySelectorAll('#toks button,#cards button').forEach(b=>{const t=D.tokens.find(x=>x.mint===b.dataset.m);b.hidden=!!q&&!`${t.simbolo} ${t.nombre} ${t.mint}`.toLowerCase().includes(q)})});
 $('find').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim();if(!q||!D)return;
  const hit=D.tokens.find(t=>t.mint===q)||D.tokens.find(t=>(t.simbolo||'').toLowerCase()===q.toLowerCase());
- if(hit){render(hit.mint);watch(hit.mint);return}
+ if(hit){go(hit.mint);return}
  if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)){$('msg').textContent='No scanned token matches. Paste the token address to scan it.';return}
  const b=$('find').querySelector('button');b.disabled=true;$('msg').textContent='Asking CoinGecko for the token and its top 40 holders…';
  try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mint:q})});const j=await r.json();
   if(!r.ok)throw new Error(j.error||'The scan could not start.');
-  $('q').value='';document.querySelectorAll('#toks button').forEach(x=>x.hidden=false);await load(q);
+  $('q').value='';await load();go(q);
   $('msg').textContent=j.ya?'This token was already scanned.':'Scan started. Funding is traced in the background; this page updates by itself every 15 seconds.'}
  catch(err){$('msg').textContent=err.message}finally{b.disabled=false}});
-load().catch(()=>{$('title').textContent='Could not load the scan';$('sub').textContent='The data service did not answer. Try again in a moment.'});
+load().catch(()=>{$('cards').innerHTML='<p class="mut">The data service did not answer. Try again in a moment.</p>';$('title').textContent='Could not load the scan';$('sub').textContent='The data service did not answer. Try again in a moment.'});
 }
 </script>
 </body>
