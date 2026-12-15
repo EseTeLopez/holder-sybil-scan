@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0f1a,#e8ecf8);--mut:light-dark(#5a6275,#9aa3ba);--zone:light-dark(#eef2ff,#131a2e);--line:light-dark(#d9e0f5,#232c45);--co:#1240e0;--red:#e5322d}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0c0f);--ink:light-dark(#0d1217,#ecedef);--mut:light-dark(#5e636b,#a0a4ab);--zone:light-dark(#f4f5f6,#16181c);--line:light-dark(#e1e3e6,#2a2d33);--co:light-dark(#0b0f1a,#e8ecf8);--red:#e5322d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -20,15 +20,15 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,a:focus-vi
 </head>
 <body>
 <style>
-header{background:var(--co);color:#fff}
+header{background:var(--bg);color:var(--ink);border-bottom:1px solid var(--line)}
 header .w{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;padding-block:14px}
 header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 260px}
 #toks{display:flex;gap:8px;overflow-x:auto;padding:12px 20px;max-width:1240px;margin:0 auto}
 #toks button{flex:none;min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px;text-align:left;line-height:1.2}
-#toks button[aria-pressed=true]{background:var(--co);border-color:var(--co);color:#fff}
+#toks button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #toks small{display:block;font-size:12px;opacity:.8}
 #find{display:flex;flex-wrap:wrap;gap:8px;padding-top:14px}#find input{flex:1 1 280px;min-height:44px;font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit}
-#find button{min-height:44px;padding:6px 18px;border:0;border-radius:6px;background:var(--co);color:#fff;font-weight:600}#find button:disabled{opacity:.5}#msg{flex-basis:100%;margin:0;font-size:14px}
+#find button{min-height:44px;padding:6px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--bg);font-weight:600}#find button:disabled{opacity:.5}#msg{flex-basis:100%;margin:0;font-size:14px}
 </style>
 <header><div class="w"><h1>Holder Sybil Scan</h1><p>How much of a Solana token sits in wallets that share the same funder.</p></div></header>
 <form id="find" class="w" role="search"><input id="q" type="search" placeholder="Search a token, or paste a Solana token address to scan it" autocomplete="off" aria-label="Token symbol or address"><button type="submit">Find or scan</button><p id="msg" class="mut"></p></form>
@@ -37,8 +37,8 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 #home h2{font-size:clamp(30px,5vw,52px);max-width:22ch}
 #home .lead{font-size:18px;max-width:62ch;color:var(--mut);margin:12px 0 0}
 #steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin:24px 0 0}
-#steps div{background:var(--bg);padding:14px 16px;font-size:14px}#steps b{display:block;font:600 15px "Space Grotesk",sans-serif;margin-bottom:4px}#steps i{font-style:normal;color:var(--co);font-weight:600;margin-right:6px}
-.cg{display:inline-flex;align-items:center;gap:8px;margin-top:18px;padding:6px 12px;border:1px solid var(--line);border-radius:99px;font-size:14px;text-decoration:none}.cg:hover{border-color:var(--co)}
+#steps div{background:var(--bg);padding:14px 16px;font-size:14px}#steps b{display:block;font:600 15px "Space Grotesk",sans-serif;margin-bottom:4px}#steps i{font-style:normal;color:var(--mut);font-weight:600;margin-right:6px}
+.cg{display:inline-flex;align-items:center;gap:10px;margin-top:18px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;font-size:14px;text-decoration:none;color:var(--mut);background:#fff}.cg:hover{border-color:var(--mut)}.cg img{height:26px;width:auto;display:block}.cgs img{height:20px}
 #home h3{margin:34px 0 12px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 #cards button{display:block;text-align:left;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:44px}#cards button:hover{border-color:var(--co);background:var(--zone)}
@@ -50,7 +50,7 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 <h2>Who really holds this Solana token?</h2>
 <p class="lead">Holder lists show thousands of wallets, not how many people are behind them. Holder Sybil Scan traces each significant holder back to the wallet that funded it and shows how much of the supply sits in wallets that share a funder.</p>
 <div id="steps"><div><b><i>1</i>Top holders + PnL</b>The CoinGecko API gives the token, its top 40 holders and their PnL.</div><div><b><i>2</i>Funding trace</b>For every holder above 0.05% of supply, Solana RPC finds who sent its first SOL or paid its first fee.</div><div><b><i>3</i>Groups</b>Holders that share a funder form a group. Exchanges and bridges are split out by name.</div></div>
-<a class="cg" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Token data, holders and PnL: <b>Data provided by CoinGecko</b></a>
+<a class="cg" href="https://www.coingecko.com" target="_blank" rel="noopener">Data powered by <img src="assets/coingecko.svg" alt="CoinGecko"></a>
 <h3>Scanned tokens</h3>
 <div id="cards"><p class="mut">Loading…</p></div>
 </div></section>
@@ -102,7 +102,7 @@ h3{font-size:20px;margin-bottom:12px}
 table{width:100%;border-collapse:collapse;font-size:14px;background:var(--bg)}
 th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
 th{font-weight:600;font-size:13px;color:var(--mut)}td.n{text-align:right;font-variant-numeric:tabular-nums}
-.pos{color:#138a4b}.neg{color:var(--red)}
+.pos{color:var(--ink)}.neg{color:var(--red)}
 #more,#close{min-height:44px;padding:6px 14px;border:1px solid var(--line);background:var(--bg);border-radius:6px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
 </style>
@@ -120,13 +120,13 @@ footer h3{font-size:17px;margin-bottom:6px}footer p{margin:0 0 8px}
 <footer><div class="w">
 <div><h3>Method</h3><p>For each token we take the holders with at least 0.05% of supply (and the top 40 from CoinGecko), then find the wallet that sent each one its first SOL or paid its first fee. Holders that share a funder form a group.</p><p>A group is a <b>strong cluster</b> when its wallets are new (median under 50 transactions) and were funded within 7 days. Exchanges, bridges and protocols are split out by name. A funder seen across 3+ tokens for months is treated as a service, not an operator. Wallets with too much history to trace show as old and active.</p></div>
 <div><h3>Read it with care</h3><p>A shared funder is a signal, not proof: one person, a team treasury, a market maker or a bundler can all look alike. Check the wallets yourself before acting on it.</p><p class="mut" id="when"></p></div>
-<div><h3>Data</h3><p>Token data, top holders and PnL: <a href="https://www.coingecko.com/en/api">Data provided by CoinGecko</a>. Funding history: Solana RPC.</p><p class="mut">Built for the CoinGecko × Superteam Long Tail hackathon.</p></div>
+<div><h3>Data</h3><p><a class="cg cgs" href="https://www.coingecko.com" target="_blank" rel="noopener" style="margin:0 0 8px">Data powered by <img src="assets/coingecko.svg" alt="CoinGecko"></a></p><p>Token data, top holders and PnL come from the CoinGecko API. Funding history: Solana RPC.</p><p class="mut">Built for the CoinGecko × Superteam Long Tail hackathon.</p></div>
 </div></footer>
 
 <script>
 {
 const API='https://qzocepzetsegxjmwmoej.supabase.co/functions/v1/hss_publico';
-const C={cluster_fuerte:['Strong cluster','#e5322d'],cluster_medio:['Medium cluster','#f08c2e'],exchange:['Exchanges','#1240e0'],puente:['Bridges','#5b7cfa'],protocolo:['Protocols','#3aa7e0'],otra_entidad:['Other labelled entities','#6b5bd6'],mezclador:['Mixers','#2b2b2b'],hacker:['Hackers & exploiters','#7a1010'],servicio_probable:['Likely service','#2bb0a6'],revisar:['Needs review','#b88cf0'],individual:['Own funder','#aebbe0'],antigua_activa:['Old & active wallets','#8a8f9c'],pendiente:['Funding still being traced','#e3e7f1'],sin_dato:['No data','#d4d8e3']};
+const C={cluster_fuerte:['Strong cluster','#e5322d'],cluster_medio:['Medium cluster','#f08c2e'],exchange:['Exchanges','#3b404b'],puente:['Bridges','#5d636f'],protocolo:['Protocols','#7d838e'],otra_entidad:['Other labelled entities','#9a9fa8'],mezclador:['Mixers','#2b2b2b'],hacker:['Hackers & exploiters','#7a1010'],servicio_probable:['Likely service','#b3b7be'],revisar:['Needs review','#c7cad0'],individual:['Own funder','#d5d8dc'],antigua_activa:['Old & active wallets','#8a8f9c'],pendiente:['Funding still being traced','#e3e7f1'],sin_dato:['No data','#d4d8e3']};
 const ORD=Object.keys(C);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
