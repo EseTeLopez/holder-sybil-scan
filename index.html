@@ -63,7 +63,7 @@ header h1{font-size:22px}header p{margin:0;font-size:14px;opacity:.85;flex:1 1 2
 #hero .w{padding-block:26px}
 #title{font-size:clamp(28px,4.4vw,46px);max-width:30ch}
 #sub{margin:10px 0 0;color:var(--mut);font-size:15px}
-#meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px}#meta span{padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg)}#meta .warn{border-color:var(--red);color:var(--red);font-weight:600}
+#meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px}#meta span{padding:3px 9px;border:1px solid var(--line);border-radius:99px;background:var(--bg)}#rescan{font:inherit;font-weight:600;min-height:44px;padding:3px 14px;border:1px solid var(--acc);border-radius:99px;background:var(--bg);color:var(--acc)}#rescan:disabled{opacity:.5;cursor:default}#meta{align-items:center}#meta .warn{border-color:var(--red);color:var(--red);font-weight:600}
 #kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);margin-top:22px}
 #kpis div{background:var(--bg);padding:12px 14px}#kpis b{display:block;font:600 28px/1.1 "Space Grotesk",sans-serif}#kpis span{font-size:13px;color:var(--mut)}
 #bar{display:flex;height:56px;margin-top:22px;border:1px solid var(--line);overflow:hidden}
@@ -150,18 +150,28 @@ function finding(r,sum){const f=r.cluster_fuerte,m=r.cluster_medio;
  if(f||m){const p=(+(f?.pct||0))+(+(m?.pct||0));return `${pc(p)} of ${T.simbolo} sits in same-funder groups`}
  return `No same-funder groups found in ${T.simbolo}'s scanned holders`}
 
+const canRescan=t=>!t.bloqueado&&!busy(t.mint)&&Date.now()-new Date(t.escaneado)>864e5;
+async function rescan(m){const b=$('rescan');b.disabled=true;b.textContent='Starting rescan…';
+ try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mint:m,reescanear:true})});const j=await r.json();
+  if(!r.ok)throw new Error(j.error||'The rescan could not start.');
+  delete W[m];$('list').hidden=true;await load();
+  $('msg').textContent='Rescan started. New holders are traced in the background; this page updates by itself every 15 seconds.'}
+ catch(err){$('msg').textContent=err.message;b.disabled=false;b.textContent='Rescan for fresh data'}}
+
 function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=true;$('home').hidden=true;$('detail').hidden=false;
  document.querySelectorAll('#toks button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mint));
  const R={};D.resumen.filter(x=>x.mint===mint).forEach(x=>R[x.clase]=x);
  const sum=Object.values(R).reduce((a,x)=>a+(+x.pct),0),rest=Math.max(0,100-sum);
  const cl=(+(R.cluster_fuerte?.pct||0))+(+(R.cluster_medio?.pct||0));
  const pend=R.pendiente?.wallets||0;
- $('title').textContent=(pend||T.estado==='top40')&&!R.cluster_fuerte&&!R.cluster_medio?`Scanning ${T.simbolo}…`:finding(R,sum);
- $('sub').textContent=`${T.nombre} · FDV ${usd(+T.fdv)} · ${(T.n_holders||0).toLocaleString('en')} holders · ${Object.values(R).reduce((a,x)=>a+x.wallets,0).toLocaleString('en')} wallets traced`+(pend?` · ${pend} still being traced, this page updates by itself`:T.estado==='top40'?' · loading the full holder list…':'');
+ $('title').textContent=(pend||T.estado!=='completo')&&!R.cluster_fuerte&&!R.cluster_medio?`Scanning ${T.simbolo}…`:finding(R,sum);
+ $('sub').textContent=`${T.nombre} · FDV ${usd(+T.fdv)} · ${T.n_holders?T.n_holders.toLocaleString('en')+' holders · ':''}${Object.values(R).reduce((a,x)=>a+x.wallets,0).toLocaleString('en')} wallets traced`+(pend?` · ${pend} still being traced, this page updates by itself`:T.estado!=='completo'?' · loading the full holder list…':'');
  const fd=d=>d?new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
  const lp=T.launchpad==='launchpad'?'launchpad token':T.launchpad;
  const mt=[lp?esc(lp)+(T.graduado?' · graduated '+fd(T.graduado_en):T.graduado===false?' · on bonding curve':''):'',T.creador?`creator ${sol(T.creador)}`:'',T.creador_pct>=20?`<span class="warn">creator holds ${pc(+T.creador_pct)}</span>`:'',T.gt_score!=null?`GT score ${Math.round(T.gt_score)}/100`:'',`data as of ${fd(T.escaneado)}`].filter(Boolean);
- $('meta').innerHTML=mt.map(x=>x.startsWith('<span')?x:`<span>${x}</span>`).join('');
+ if(T.bloqueado)mt.push('frozen snapshot');
+ $('meta').innerHTML=mt.map(x=>x.startsWith('<span')?x:`<span>${x}</span>`).join('')+(canRescan(T)?`<button id="rescan" type="button"${D.cupo>0?'':' disabled'}>${D.cupo>0?'Rescan for fresh data':'Rescan: daily limit reached'}</button>`:'');
+ $('rescan')?.addEventListener('click',()=>rescan(mint));
  const k=[[pc(cl),'of supply in same-funder groups'],[pc(+(R.cluster_fuerte?.pct||0)),'in strong clusters (new wallets)'],[pc(+(R.exchange?.pct||0)),'funded straight from exchanges'],[usd(((+R.cluster_fuerte?.usd||0)+(+R.cluster_medio?.usd||0))||null),'value held by those groups']];
  $('kpis').innerHTML=k.map(([b,s])=>`<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
  const cls=ORD.filter(c=>R[c]&&+R[c].pct>0);
@@ -178,7 +188,7 @@ function render(mint){T=D.tokens.find(t=>t.mint===mint);hide();$('list').hidden=
  }).catch(()=>$('clus').innerHTML='<p class="mut">Could not load wallets.</p>');
 }
 
-async function wallets(m){if(!W[m]){const j=await fetch(API+'?mint='+encodeURIComponent(m)).then(r=>r.json());W[m]=j.wallets||[]}return W[m]}
+async function wallets(m){if(!W[m]){const j=await fetch(API+'?mint='+encodeURIComponent(m),{cache:'no-store'}).then(r=>r.json());W[m]=j.wallets||[]}return W[m]}
 
 async function openList(f){const ws=await wallets(T.mint);rows=ws.filter(w=>f.clase?w.clase===f.clase:w.fondeador===f.fondeador);shown=0;
  const p=rows.reduce((a,w)=>a+(+w.pct),0);
@@ -190,7 +200,7 @@ function more(){const n=rows.slice(shown,shown+100);shown+=n.length;
 $('more').addEventListener('click',more);
 $('close').addEventListener('click',()=>{$('list').hidden=true;$('src').scrollIntoView({behavior:'smooth'})});
 
-const busy=m=>D.tokens.find(t=>t.mint===m)?.estado==='top40'||D.resumen.some(x=>x.mint===m&&x.clase==='pendiente');
+const busy=m=>D.tokens.find(t=>t.mint===m)?.estado!=='completo'||D.resumen.some(x=>x.mint===m&&x.clase==='pendiente');
 const score=m=>D.resumen.filter(x=>x.mint===m&&/^cluster/.test(x.clase)).reduce((a,x)=>a+(+x.pct),0);
 let poll;
 function card(t){const b=busy(t.mint),sc=score(t.mint),fs=+(D.resumen.find(x=>x.mint===t.mint&&x.clase==='cluster_fuerte')?.pct||0);
@@ -201,21 +211,22 @@ function go(m){if(location.hash.slice(1)!==m)location.hash=m;else route();scroll
 addEventListener('hashchange',route);
 $('back').addEventListener('click',()=>{history.pushState(null,'',location.pathname+location.search);route();scrollTo(0,0)});
 async function load(){
+ const was=D?D.tokens.filter(t=>busy(t.mint)).map(t=>t.mint):[];
  D=await fetch(API,{cache:'no-store'}).then(r=>r.json());if(!D.tokens)throw new Error('no data');
  D.tokens.sort((a,b)=>(busy(b.mint)-busy(a.mint))||score(b.mint)-score(a.mint));
  $('toks').innerHTML=D.tokens.map(t=>`<button type="button" data-m="${esc(t.mint)}" aria-pressed="false">${esc(t.simbolo||short(t.mint))}<small>${busy(t.mint)?'scanning…':pc(score(t.mint))+' in groups'}</small></button>`).join('');
  document.querySelectorAll('#toks button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.m)));
  $('cards').innerHTML=D.tokens.map(card).join('');document.querySelectorAll('#cards button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.m)));
- $('msg').textContent=`${D.tokens.length} tokens scanned · ${D.cupo} of ${D.limite} new scans left today`;
+ $('msg').textContent=`${D.tokens.length} tokens scanned · ${D.cupo} of ${D.limite} scans left today`;
  const last=D.tokens.map(t=>t.escaneado).sort().pop();$('when').textContent=last?'Last scan '+new Date(last).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}):'';
- D.tokens.filter(t=>busy(t.mint)).forEach(t=>delete W[t.mint]);
+ was.forEach(m=>delete W[m]);D.tokens.filter(t=>busy(t.mint)).forEach(t=>delete W[t.mint]);
  if($('list').hidden)route();
 }
 function watch(m){clearTimeout(poll);if(busy(m))poll=setTimeout(()=>{if(T?.mint===m&&$('list').hidden)load().catch(()=>watch(m));else watch(m)},15000)}
 $('q').addEventListener('input',()=>{const q=$('q').value.trim().toLowerCase();document.querySelectorAll('#toks button,#cards button').forEach(b=>{const t=D.tokens.find(x=>x.mint===b.dataset.m);b.hidden=!!q&&!`${t.simbolo} ${t.nombre} ${t.mint}`.toLowerCase().includes(q)})});
 $('find').addEventListener('submit',async e=>{e.preventDefault();const q=$('q').value.trim();if(!q||!D)return;
  const hit=D.tokens.find(t=>t.mint===q)||D.tokens.find(t=>(t.simbolo||'').toLowerCase()===q.toLowerCase());
- if(hit){go(hit.mint);return}
+ if(hit){go(hit.mint);$('msg').textContent=busy(hit.mint)?'This token is being scanned now.':`Showing the saved scan from ${new Date(hit.escaneado).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}.`+(hit.bloqueado?' It is kept as a frozen snapshot.':canRescan(hit)?' Use “Rescan for fresh data” to update it.':' It can be rescanned after 24 hours.');return}
  if(!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(q)){$('msg').textContent='No scanned token matches. Paste the token address to scan it.';return}
  const b=$('find').querySelector('button');b.disabled=true;$('msg').textContent='Asking CoinGecko for the token and its top 40 holders…';
  try{const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mint:q})});const j=await r.json();
